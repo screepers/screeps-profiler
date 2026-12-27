@@ -621,6 +621,60 @@ describe('screeps-profiler', () => {
         expect(firstRawMemory.get.__profiler).toBeUndefined();
       });
     });
+
+    it('rehooks Game and RawMemory on later ticks', () => {
+      jest.isolateModules(() => {
+        resetGlobals();
+        global.RawMemory = {
+          get() {
+            return 'first';
+          },
+        };
+
+        const isolatedProfiler = require('../screeps-profiler');
+        isolatedProfiler.enable();
+        isolatedProfiler.wrap(() => {});
+
+        resetGlobals();
+        const nextRawMemory = {
+          get() {
+            return 'next';
+          },
+        };
+        global.RawMemory = nextRawMemory;
+
+        expect(Game.notify.__profiler).toBeUndefined();
+        expect(nextRawMemory.get.__profiler).toBeUndefined();
+
+        isolatedProfiler.wrap(() => {});
+
+        expect(Game.notify.__profiler).toBeDefined();
+        expect(nextRawMemory.get.__profiler).toBeDefined();
+      });
+    });
+
+    it('records Game.notify after Game is rebuilt', () => {
+      jest.isolateModules(() => {
+        resetGlobals();
+        const isolatedProfiler = require('../screeps-profiler');
+        isolatedProfiler.enable();
+        isolatedProfiler.wrap(() => {
+          Game.profiler.profile(10);
+        });
+
+        const memory = Memory;
+        const nextTick = Game.time + 1;
+        resetGlobals();
+        global.Memory = memory;
+        Game.time = nextTick;
+
+        isolatedProfiler.wrap(() => {
+          Game.notify('hello');
+        });
+
+        expect(Memory.profiler.map['Game.notify'].calls).toBe(1);
+      });
+    });
   });
 });
 

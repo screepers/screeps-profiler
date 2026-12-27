@@ -21,6 +21,9 @@ function setupProfiler() {
   depth = 0; // reset depth, this needs to be done each tick.
   parentFn = TICK_NAME;
 
+  // Game and RawMemory are rebuilt every tick, so their methods need fresh hooks.
+  hookTickScopedPrototypes();
+
   Game.profiler = {
     stream(duration, filter) {
       setupMemory('stream', duration || 10, filter);
@@ -178,13 +181,32 @@ function wrapFunction(name, originalFunction) {
   return wrappedFunction;
 }
 
+function hookPrototype(name, val) {
+  if (!val) {
+    console.log(`skipping prototype hook ${name}, object appears to be missing`);
+    return;
+  }
+  profileObjectFunctions(val, name);
+}
+
 function hookUpPrototypes() {
   for (const { name, val } of Profiler.prototypes) {
-    if (!val) {
-      console.log(`skipping prototype hook ${name}, object appears to be missing`);
-      continue;
-    }
-    profileObjectFunctions(val, name);
+    hookPrototype(name, val);
+  }
+}
+
+let tickScopedPrototypes;
+
+function hookTickScopedPrototypes() {
+  if (!tickScopedPrototypes) {
+    // Getter `val` entries are rebuilt each tick and resolved at hook time.
+    tickScopedPrototypes = Profiler.prototypes.filter(
+      (proto) => Object.getOwnPropertyDescriptor(proto, 'val').get,
+    );
+  }
+
+  for (const { name, val } of tickScopedPrototypes) {
+    hookPrototype(name, val);
   }
 }
 

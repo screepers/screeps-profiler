@@ -591,6 +591,36 @@ describe('screeps-profiler', () => {
         expect(isolatedProfiler.isProfiling()).toBe(false);
       });
     });
+
+    it('hooks the current Game and RawMemory objects', () => {
+      jest.isolateModules(() => {
+        resetGlobals();
+        const firstGame = Game;
+        const firstRawMemory = {
+          get() {
+            return 'first';
+          },
+        };
+        global.RawMemory = firstRawMemory;
+
+        const isolatedProfiler = require('../screeps-profiler');
+
+        resetGlobals();
+        const currentRawMemory = {
+          get() {
+            return 'current';
+          },
+        };
+        global.RawMemory = currentRawMemory;
+
+        isolatedProfiler.enable();
+
+        expect(Game.notify.__profiler).toBeDefined();
+        expect(currentRawMemory.get.__profiler).toBeDefined();
+        expect(firstGame.notify.__profiler).toBeUndefined();
+        expect(firstRawMemory.get.__profiler).toBeUndefined();
+      });
+    });
   });
 });
 
